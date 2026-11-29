@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Ninjas | Performance & Conversion Analytics Hub</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Interactive Visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        },
+                        cn: {
+                            orange: '#f26522',
+                            amber: '#f99d1c',
+                            dark: '#3a3a3c',
+                            green: '#23533a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Top Row: Brand + Global Controls -->
+            <div class="h-16 flex items-center justify-between gap-3">
+                <div class="flex items-center space-x-3 sm:space-x-4 min-w-0">
+                    <!-- Embedded Coding Ninjas SVG Logo -->
+                    <a href="#overview" class="flex items-center select-none shrink-0" aria-label="Coding Ninjas Home">
+                        <svg class="h-8 sm:h-9 w-auto" viewBox="0 0 280 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="cnOrangeGrad" x1="12" y1="27" x2="40" y2="27" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#f26522" />
+                                    <stop offset="100%" stop-color="#f99d1c" />
+                                </linearGradient>
+                            </defs>
+                            <circle cx="27" cy="27" r="25" fill="#3a3a3c" />
+                            <path d="M39 14H23C17.4772 14 13 18.4772 13 24V30C13 35.5228 17.4772 40 23 40H39V33.5H23.5C21.2909 33.5 19.5 31.7091 19.5 29.5V24.5C19.5 22.2909 21.2909 20.5 23.5 20.5H39V14Z" fill="url(#cnOrangeGrad)" />
+                            <path d="M21 25.5L27.5 27.2C27.2 28.8 25.6 29.6 23.8 29.2C22 28.8 20.9 27.2 21 25.5Z" fill="#ffffff" />
+                            <path d="M37 25.5L30.5 27.2C30.8 28.8 32.4 29.6 34.2 29.2C36 28.8 37.1 27.2 37 25.5Z" fill="#ffffff" />
+                            <text x="62" y="36" font-family="'Inter', sans-serif" font-size="27" letter-spacing="-0.03em">
+                                <tspan font-weight="700" fill="#3a3a3c">coding</tspan><tspan font-weight="400" fill="#4b4b4d">ninjas</tspan>
+                            </text>
+                        </svg>
+                    </a>
+
+                    <div class="h-7 w-px bg-slate-200 hidden md:block"></div>
+
+                    <div class="hidden md:block truncate">
+                        <h1 class="text-base lg:text-lg font-bold text-slate-900 tracking-tight leading-tight">Team Performance &amp; Conversion Hub</h1>
+                        <p class="text-[11px] text-slate-500">Monthly, Quarterly, Half-Yearly &amp; Yearly BDE Funnel Tracker</p>
+                    </div>
+                </div>
+
+                <!-- Global Year, Cycle & Actions -->
+                <div class="flex items-center space-x-2 sm:space-x-2.5 shrink-0">
+                    <!-- Access Mode Badge -->
+                    <span id="accessBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                        <i class="fa-solid fa-eye text-[10px]"></i>
+                        <span>Viewer (Read-Only)</span>
+                    </span>
+
+                    <!-- Year Selector -->
+                    <div class="relative">
+                        <select id="yearSelect" onchange="changeYear(this.value)" aria-label="Select Year" class="appearance-none pl-3 pr-7 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer">
+                            <option value="2025">2025</option>
+                            <option value="2026" selected>2026</option>
+                            <option value="2027">2027</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <!-- Cycle Selector -->
+                    <div class="relative hidden sm:block">
+                        <select id="cycleSelect" onchange="changeCycle(this.value)" aria-label="Select Year Cycle" class="appearance-none pl-3 pr-7 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer" title="Quarter & Half-Year Grouping">
+                            <option value="calendar">Calendar (Jan–Dec)</option>
+                            <option value="fiscal">Fiscal (Apr–Mar)</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <button onclick="exportCurrentViewCSV()" class="px-3 py-1.5 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors flex items-center gap-1.5" title="Export active view to CSV">
+                        <i class="fa-solid fa-file-csv"></i>
+                        <span class="hidden lg:inline">Export CSV</span>
+                    </button>
+
+                    <button id="publishBtn" onclick="publishChanges()" class="hidden px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-[#f26522] hover:bg-[#d95417] rounded-lg shadow-sm transition-colors flex items-center gap-1.5" title="Save &amp; publish snapshot to data.json">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span class="hidden sm:inline">Publish</span>
+                    </button>
+
+                    <button id="addRepBtn" onclick="openAddModal()" class="hidden px-3 py-1.5 text-xs sm:text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-sm transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden sm:inline">Add Rep</span>
+                    </button>
+
+                    <button id="accessToggleBtn" onclick="handleAccessToggle()" class="px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors flex items-center gap-1.5" title="Unlock Editor Access">
+                        <i class="fa-solid fa-lock text-xs"></i>
+                        <span class="hidden sm:inline">Editor Login</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Second Row: Website Navigation Bar -->
+            <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar -mb-px pt-0.5" aria-label="Dashboard Sections">
+                <button data-nav="overview" onclick="navigateTo('overview')" class="nav-tab">
+                    <i class="fa-solid fa-chart-pie text-xs"></i>
+                    <span>Overview</span>
+                </button>
+                <button data-nav="monthly" onclick="navigateTo('monthly')" class="nav-tab">
+                    <i class="fa-solid fa-calendar-day text-xs"></i>
+                    <span>Monthly</span>
+                </button>
+                <button data-nav="quarterly" onclick="navigateTo('quarterly')" class="nav-tab">
+                    <i class="fa-solid fa-layer-group text-xs"></i>
+                    <span>Quarterly</span>
+                </button>
+                <button data-nav="half-yearly" onclick="navigateTo('half-yearly')" class="nav-tab">
+                    <i class="fa-solid fa-calendar-week text-xs"></i>
+                    <span>Half-Yearly</span>
+                </button>
+                <button data-nav="yearly" onclick="navigateTo('yearly')" class="nav-tab">
+                    <i class="fa-solid fa-calendar text-xs"></i>
+                    <span>Yearly</span>
+                </button>
+                <button data-nav="team" onclick="navigateTo('team')" class="nav-tab">
+                    <i class="fa-solid fa-users-gear text-xs"></i>
+                    <span>Team &amp; Targets</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Notification Toast Banner -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Dynamic View Container -->
+    <main id="app-content" class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- Populated dynamically by app.js -->
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+                <span id="footerDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="footerStatusText">Published Read-Only Viewer Mode</span>
+                <span class="hidden sm:inline text-slate-300">|</span>
+                <span class="hidden sm:inline">Formulas: Achievement = RFD/Target, Refund % = Refund/DP, Conversion = RFD/DP</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="navigateTo('team')" class="text-emerald-700 hover:underline font-medium">Team &amp; Targets</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Add New Representative Modal -->
+    <div id="addModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden transform transition-all">
+            <div class="bg-[#23533a] px-6 py-4 flex items-center justify-between text-white">
+                <h3 class="font-bold text-lg">Add Team Representative</h3>
+                <button onclick="closeAddModal()" class="text-emerald-200 hover:text-white transition-colors" aria-label="Close modal">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="addRepForm" onsubmit="handleAddRep(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Representative Name *</label>
+                    <input type="text" id="newName" required placeholder="e.g., ROHAN" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 uppercase">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Default Monthly Target *</label>
+                        <input type="number" id="newTarget" min="1" value="6" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Apply Scope</label>
+                        <select id="newScope" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 bg-white text-sm">
+                            <option value="all_months">All 12 Months</option>
+                            <option value="current_month">Active Month Only</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3 pt-1">
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Initial DP</label>
+                        <input type="number" id="newDp" min="0" value="0" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Initial RFD</label>
+                        <input type="number" id="newRfd" min="0" value="0" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Refunds</label>
+                        <input type="number" id="newRefund" min="0" value="0" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500">When applying to all 12 months, DP/RFD/Refund values are added to the current active month (or December) while setting the default target across the year.</p>
+                <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-sm transition-colors">Add Representative</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal (Replaces window.confirm) -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+            <div class="p-6">
+                <div class="w-11 h-11 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="confirmTitle" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+                <p id="confirmMessage" class="text-sm text-slate-600 mt-1.5"></p>
+                <div class="mt-6 flex items-center justify-end gap-2">
+                    <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+                    <button id="confirmActionBtn" class="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm transition-colors">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Editor Unlock Modal -->
+    <div id="unlockModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+            <div class="bg-[#23533a] px-6 py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-emerald-300"></i>
+                    <h3 class="font-bold text-base">Owner Editor Access</h3>
+                </div>
+                <button onclick="closeUnlockModal()" class="text-emerald-200 hover:text-white transition-colors" aria-label="Close modal">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="unlockForm" onsubmit="handleUnlockSubmit(event)" class="p-6 space-y-4">
+                <p class="text-xs text-slate-600">Enter your Editor Passcode to unlock inline editing, team target management, and publishing controls.</p>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Editor Passcode</label>
+                    <input type="password" id="editorPasscodeInput" required placeholder="Enter passcode" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                    <p id="unlockError" class="text-xs text-rose-600 font-medium mt-1.5 hidden">Incorrect passcode. Please try again.</p>
+                </div>
+                <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeUnlockModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-sm transition-colors">Unlock Editor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Hidden File Input for JSON Import -->
+    <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="handleImportJSON(event)">
+
+    <script src="app.js"></script>
+</body>
+</html>
