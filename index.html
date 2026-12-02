@@ -84,6 +84,12 @@
                         <span>Viewer (Read-Only)</span>
                     </span>
 
+                    <!-- Supabase Realtime Sync Badge -->
+                    <span id="syncStatusBadge" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-500 border border-slate-200" title="Database sync status">
+                        <i class="fa-solid fa-database text-[10px]"></i>
+                        <span>Local</span>
+                    </span>
+
                     <!-- Year Selector -->
                     <div class="relative">
                         <select id="yearSelect" onchange="changeYear(this.value)" aria-label="Select Year" class="appearance-none pl-3 pr-7 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 cursor-pointer">
@@ -275,6 +281,9 @@
     <!-- Hidden File Input for JSON Import -->
     <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="handleImportJSON(event)">
 
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -117,6 +117,187 @@ let chartInstances = {};
 let pendingConfirmAction = null;
 
 // ============================================================================
+// Supabase Real-Time Storage & Auto-Save
+// ============================================================================
+
+const CLIENT_INSTANCE_ID = `client_${Math.random().toString(36).slice(2, 10)}_${Date.now()}`;
+let supabaseClient = null;
+let supabaseChannel = null;
+let supabaseSaveTimer = null;
+let supabaseSyncStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'saving' | 'error'
+
+function getSupabaseConfig() {
+    const cfg = window.SUPABASE_CONFIG;
+    if (!cfg || !cfg.url || !cfg.anonKey) return null;
+    if (cfg.url.includes('YOUR_SUPABASE_URL') || cfg.anonKey.includes('YOUR_SUPABASE_ANON_KEY')) {
+        return null;
+    }
+    return {
+        url: cfg.url.trim(),
+        anonKey: cfg.anonKey.trim(),
+        table: cfg.table || 'dashboard_state',
+        rowId: cfg.rowId || 'main'
+    };
+}
+
+function initSupabaseClient() {
+    const cfg = getSupabaseConfig();
+    if (!cfg || !window.supabase || typeof window.supabase.createClient !== 'function') {
+        updateSyncStatusBadge('local');
+        return null;
+    }
+    if (!supabaseClient) {
+        supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+    }
+    return supabaseClient;
+}
+
+function updateSyncStatusBadge(status, detail = '') {
+    supabaseSyncStatus = status;
+    const badge = document.getElementById('syncStatusBadge');
+    if (!badge) return;
+
+    const styles = {
+        local: {
+            cls: 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-500 border border-slate-200',
+            html: '<i class="fa-solid fa-database text-[10px]"></i><span>Local</span>',
+            title: 'Supabase not configured — using data.json & localStorage'
+        },
+        connecting: {
+            cls: 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-slate-100 text-slate-600 border border-slate-200',
+            html: '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i><span>Connecting...</span>',
+            title: 'Connecting to Supabase Realtime'
+        },
+        saving: {
+            cls: 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-amber-50 text-amber-700 border border-amber-200',
+            html: '<i class="fa-solid fa-cloud-arrow-up fa-fade text-[10px]"></i><span>Saving...</span>',
+            title: 'Auto-saving changes to Supabase'
+        },
+        synced: {
+            cls: 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200',
+            html: '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>Live Sync</span>',
+            title: 'Connected to Supabase Realtime — changes auto-save'
+        },
+        error: {
+            cls: 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-rose-50 text-rose-700 border border-rose-200',
+            html: '<i class="fa-solid fa-triangle-exclamation text-[10px]"></i><span>Sync Error</span>',
+            title: detail || 'Failed to sync with Supabase'
+        }
+    };
+
+    const s = styles[status] || styles.local;
+    badge.className = s.cls;
+    badge.innerHTML = s.html;
+    badge.title = detail ? `${s.title}: ${detail}` : s.title;
+}
+
+async function saveToSupabase(showSuccessToast = false) {
+    const cfg = getSupabaseConfig();
+    if (!supabaseClient || !cfg) return false;
+
+    if (supabaseSaveTimer) {
+        clearTimeout(supabaseSaveTimer);
+        supabaseSaveTimer = null;
+    }
+
+    updateSyncStatusBadge('saving');
+    const payload = buildPublishPayload();
+
+    try {
+        const { error } = await supabaseClient
+            .from(cfg.table)
+            .upsert({
+                id: cfg.rowId,
+                version: payload.version,
+                cycle: payload.cycle,
+                passcode_hash: payload.passcodeHash,
+                years_data: payload.yearsData,
+                updated_at: new Date().toISOString(),
+                updated_by: CLIENT_INSTANCE_ID
+            }, { onConflict: 'id' });
+
+        if (error) throw error;
+
+        state.publishedSnapshot = JSON.parse(JSON.stringify(payload));
+        state.hasUnpublishedChanges = false;
+        saveLocalDraftOnly();
+        updateSyncStatusBadge('synced');
+        renderAccessHeader();
+        if (showSuccessToast) {
+            showToast('Saved to Supabase — all viewers updated in real time.');
+        }
+        return true;
+    } catch (err) {
+        console.error('Supabase save failed:', err);
+        updateSyncStatusBadge('error', err.message || 'Save failed');
+        showToast('Failed to save to Supabase. Changes kept locally.', 'error');
+        return false;
+    }
+}
+
+function scheduleSupabaseSave() {
+    if (!supabaseClient || !state.isEditor) return;
+    if (supabaseSaveTimer) clearTimeout(supabaseSaveTimer);
+    updateSyncStatusBadge('saving');
+    supabaseSaveTimer = setTimeout(() => {
+        saveToSupabase(false);
+    }, 450);
+}
+
+function subscribeToSupabaseRealtime() {
+    const cfg = getSupabaseConfig();
+    if (!supabaseClient || !cfg) return;
+
+    if (supabaseChannel) {
+        supabaseClient.removeChannel(supabaseChannel);
+        supabaseChannel = null;
+    }
+
+    updateSyncStatusBadge('connecting');
+    supabaseChannel = supabaseClient
+        .channel(`dashboard_state_${cfg.rowId}`)
+        .on(
+            'postgres_changes',
+            {
+                event: '*',
+                schema: 'public',
+                table: cfg.table,
+                filter: `id=eq.${cfg.rowId}`
+            },
+            (payload) => {
+                const row = payload.new;
+                if (!row || !row.years_data) return;
+                if (row.updated_by === CLIENT_INSTANCE_ID) return;
+
+                const remoteSnapshot = {
+                    version: row.version || 2,
+                    cycle: row.cycle || 'calendar',
+                    passcodeHash: row.passcode_hash || DEFAULT_PASSCODE_HASH,
+                    yearsData: row.years_data
+                };
+
+                state.publishedSnapshot = JSON.parse(JSON.stringify(remoteSnapshot));
+                state.yearsData = JSON.parse(JSON.stringify(remoteSnapshot.yearsData));
+                if (remoteSnapshot.cycle) state.cycle = remoteSnapshot.cycle;
+                if (remoteSnapshot.passcodeHash) state.passcodeHash = remoteSnapshot.passcodeHash;
+                state.hasUnpublishedChanges = false;
+
+                ensureYearExists(state.year);
+                saveLocalDraftOnly();
+                renderApp();
+                showToast('Live update received from Supabase.');
+            }
+        )
+        .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+                updateSyncStatusBadge('synced');
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                updateSyncStatusBadge('error', status);
+            }
+        });
+}
+
+// ============================================================================
 // Persistence, Publishing & Access Control
 // ============================================================================
 
@@ -181,14 +362,45 @@ function requireEditor() {
 }
 
 async function loadInitialData() {
+    const cfg = getSupabaseConfig();
+    const client = initSupabaseClient();
     let published = null;
-    try {
-        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (res.ok) {
-            published = await res.json();
+    let loadedFromSupabase = false;
+
+    if (client && cfg) {
+        updateSyncStatusBadge('connecting');
+        try {
+            const { data, error } = await client
+                .from(cfg.table)
+                .select('version, cycle, passcode_hash, years_data')
+                .eq('id', cfg.rowId)
+                .maybeSingle();
+
+            if (error) {
+                console.warn('Supabase load error, falling back to data.json:', error);
+            } else if (data && data.years_data) {
+                published = {
+                    version: data.version || 2,
+                    cycle: data.cycle || 'calendar',
+                    passcodeHash: data.passcode_hash || DEFAULT_PASSCODE_HASH,
+                    yearsData: data.years_data
+                };
+                loadedFromSupabase = true;
+            }
+        } catch (err) {
+            console.warn('Supabase unreachable, falling back to data.json:', err);
         }
-    } catch (err) {
-        console.warn('Using embedded fallback dataset (data.json unreachable):', err);
+    }
+
+    if (!published) {
+        try {
+            const res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) {
+                published = await res.json();
+            }
+        } catch (err) {
+            console.warn('Using embedded fallback dataset (data.json unreachable):', err);
+        }
     }
 
     if (published && published.yearsData) {
@@ -216,10 +428,12 @@ async function loadInitialData() {
             const rawDraft = localStorage.getItem(STORAGE_KEY);
             if (rawDraft) {
                 const parsed = JSON.parse(rawDraft);
-                if (parsed.yearsData) state.yearsData = parsed.yearsData;
-                if (parsed.cycle) state.cycle = parsed.cycle;
-                if (parsed.passcodeHash) state.passcodeHash = parsed.passcodeHash;
-                state.hasUnpublishedChanges = Boolean(parsed.hasUnpublishedChanges);
+                if (!loadedFromSupabase || parsed.hasUnpublishedChanges) {
+                    if (parsed.yearsData) state.yearsData = parsed.yearsData;
+                    if (parsed.cycle) state.cycle = parsed.cycle;
+                    if (parsed.passcodeHash) state.passcodeHash = parsed.passcodeHash;
+                    state.hasUnpublishedChanges = Boolean(parsed.hasUnpublishedChanges);
+                }
             }
         } catch (err) {
             console.warn('Failed to load editor draft:', err);
@@ -227,10 +441,14 @@ async function loadInitialData() {
     }
 
     ensureYearExists(state.year);
+
+    // Seed Supabase on first run if the table is empty
+    if (client && cfg && !loadedFromSupabase) {
+        await saveToSupabase(false);
+    }
 }
 
-function saveState(markDirty = false) {
-    if (markDirty) state.hasUnpublishedChanges = true;
+function saveLocalDraftOnly() {
     if (!state.isEditor) return;
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -241,6 +459,15 @@ function saveState(markDirty = false) {
         }));
     } catch (err) {
         console.warn('Failed to save editor draft:', err);
+    }
+}
+
+function saveState(markDirty = false) {
+    if (markDirty) state.hasUnpublishedChanges = true;
+    if (!state.isEditor) return;
+    saveLocalDraftOnly();
+    if (markDirty && supabaseClient) {
+        scheduleSupabaseSave();
     }
 }
 
@@ -324,6 +551,15 @@ function buildPublishPayload() {
 
 async function publishChanges() {
     if (!requireEditor()) return;
+
+    if (supabaseClient) {
+        const ok = await saveToSupabase(true);
+        if (ok) {
+            renderApp();
+            return;
+        }
+    }
+
     const payload = buildPublishPayload();
     const jsonStr = JSON.stringify(payload, null, 2);
 
@@ -2649,6 +2885,7 @@ function renderApp() {
 
 window.addEventListener('DOMContentLoaded', async () => {
     await loadInitialData();
+    subscribeToSupabaseRealtime();
     syncHashToState();
     renderApp();
 
@@ -2665,4 +2902,10 @@ window.addEventListener('DOMContentLoaded', async () => {
 window.addEventListener('hashchange', () => {
     syncHashToState();
     renderApp();
+});
+
+window.addEventListener('beforeunload', () => {
+    if (supabaseSaveTimer && supabaseClient && state.isEditor) {
+        saveToSupabase(false);
+    }
 });
